@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>코기잡기 | 오토백 산책 미니게임</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap">
+<style>
+  /* 오토백 홈페이지와 같은 색: 베이지 배경, 진한 브라운 글자, 밀크브라운 포인트 */
+  :root {
+    --bg: #F5EFE6; --bg2: #EDE3D6; --card: #FFFDF9; --line: #E4D9CA; --line2: #DCCFBE;
+    --ink: #3B342C; --sub: #6E6357; --accent: #8A6A4F; --pink: #F2D4D2; --red: #A2463B;
+    --serif: 'Gowun Batang', serif;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; min-height: 100%;
+    font-family: Pretendard, -apple-system, "Apple SD Gothic Neo", system-ui, sans-serif;
+    background: var(--bg); color: var(--ink);
+    -webkit-font-smoothing: antialiased; word-break: keep-all;
+    user-select: none; -webkit-user-select: none;
+    touch-action: manipulation; overscroll-behavior: none;
+  }
+  header {
+    position: sticky; top: 0; z-index: 5;
+    background: rgba(245,239,230,.92); backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line);
+  }
+  .head-in {
+    max-width: 480px; margin: 0 auto; padding: 14px 20px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  a { color: inherit; text-decoration: none; }
+  .logo { font-family: var(--serif); font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+  .head-tag { font-size: 14px; color: var(--sub); }
+  .wrap {
+    max-width: 480px; margin: 0 auto;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 20px 20px 28px;
+  }
+  .eyebrow { width: 100%; font-size: 14px; color: var(--accent); margin: 0 0 6px; }
+  h1 {
+    width: 100%; margin: 0 0 18px; font-family: var(--serif);
+    font-size: 30px; font-weight: 700; line-height: 1.3; letter-spacing: -0.02em;
+  }
+  .hud { width: 100%; display: flex; gap: 10px; margin-bottom: 18px; }
+  .hud div {
+    flex: 1; background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+    padding: 10px 8px; text-align: center; font-size: 13px; color: var(--sub);
+  }
+  .hud b {
+    display: block; font-family: var(--serif); font-size: 28px; color: var(--ink);
+    margin-top: 2px; transition: color .2s;
+  }
+  .hud .low b { color: var(--red); }
+  .hud .combo-box.hot { background: var(--pink); border-color: var(--pink); }
+  .hud .combo-box.hot b { color: var(--red); animation: pulse .4s infinite alternate; }
+  @keyframes pulse { to { transform: scale(1.12); } }
+  .hud b.bump { animation: bump .2s; }
+  @keyframes bump { 50% { transform: scale(1.25); } }
+
+  .board-area {
+    position: relative; width: 100%;
+    background: var(--card); border: 1px solid var(--line); border-radius: 24px; padding: 16px;
+  }
+  .board { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .hole {
+    position: relative; aspect-ratio: 1; border-radius: 50%;
+    background: radial-gradient(ellipse at 50% 62%, #6B5A4A 52%, #8A7562 54%, #DCCFBE 72%);
+    overflow: hidden;
+  }
+  .mole {
+    position: absolute; left: 50%; bottom: -100%;
+    transform: translateX(-50%); width: 80%; height: 80%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: clamp(40px, 15vw, 66px);
+    transition: bottom .12s ease-out; pointer-events: none;
+  }
+  .hole.up .mole { bottom: 8%; }
+  .hole.hit .mole { transform: translateX(-50%) scale(.85) rotate(-12deg); }
+  .mole .eye-hit { display: none; }
+  .hole.hit .mole .eye-open { display: none; }
+  .hole.hit .mole .eye-hit { display: inline; }
+  .mole.bomb { display: none; }
+  .hole.is-bomb .mole.corgi { display: none; }
+  .hole.is-bomb .mole.bomb { display: flex; }
+  .hole.is-gold .mole.corgi {
+    filter: sepia(1) saturate(4) hue-rotate(5deg) brightness(1.15) drop-shadow(0 0 6px #F4E6B8);
+  }
+  .hole.shake { animation: shake .25s; }
+  @keyframes shake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+
+  .pop {
+    position: absolute; top: 10%; left: 50%; transform: translateX(-50%);
+    font-family: var(--serif); font-weight: 700; font-size: 22px; color: var(--card);
+    text-shadow: 0 1px 3px rgba(59,52,44,.8); pointer-events: none;
+    animation: rise .55s ease-out forwards;
+  }
+  .pop.minus { color: var(--pink); }
+  .pop.gold { color: #F4E6B8; font-size: 28px; }
+  @keyframes rise { to { top: -10%; opacity: 0; } }
+
+  .banner {
+    position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%) scale(.6);
+    white-space: nowrap; font-size: 20px; font-weight: 700; color: var(--bg);
+    background: var(--ink); padding: 12px 22px; border-radius: 999px;
+    box-shadow: 0 8px 24px rgba(59,52,44,.25);
+    opacity: 0; pointer-events: none; transition: .2s;
+  }
+  .banner.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  .banner.gold { background: var(--accent); }
+  .banner.bad { background: var(--sub); }
+  .banner.fever { background: var(--red); }
+
+  body.flash { animation: flash .3s; }
+  @keyframes flash { 30% { background: var(--pink); } }
+  body.fever { animation: feverBg .5s infinite alternate; }
+  @keyframes feverBg { from { background: var(--bg); } to { background: var(--pink); } }
+
+  .overlay {
+    position: fixed; inset: 0; z-index: 20; background: rgba(59,52,44,.45);
+    display: flex; align-items: center; justify-content: center; padding: 24px;
+  }
+  .overlay.hidden { display: none; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 24px;
+    padding: 30px 24px 24px; text-align: center; width: 100%; max-width: 360px;
+    max-height: 100%; overflow-y: auto;
+  }
+  .card .eyebrow { text-align: center; }
+  .card h2 { margin: 0 0 10px; font-family: var(--serif); font-size: 26px; letter-spacing: -0.02em; }
+  .card p { margin: 0 0 18px; color: var(--sub); line-height: 1.6; font-size: 15px; }
+  .rules {
+    text-align: left; margin: 0 0 22px; padding: 14px 16px; list-style: none;
+    background: var(--bg); border-radius: 16px; color: var(--sub); font-size: 14px; line-height: 1.9;
+  }
+  .rules b { color: var(--ink); }
+  .card .label { font-size: 14px; color: var(--sub); }
+  .card .final { font-family: var(--serif); font-size: 56px; font-weight: 700; color: var(--ink); margin: 0 0 12px; line-height: 1.1; }
+  .card .sub { color: var(--sub); font-size: 14px; margin: -4px 0 10px; }
+  .coupon {
+    display: none; margin: 16px 0 18px; padding: 20px 14px;
+    border: 1.5px dashed var(--accent); border-radius: 18px; background: var(--bg);
+  }
+  .coupon.show { display: block; }
+  .coupon-title { font-size: 14px; color: var(--accent); margin-bottom: 8px; }
+  .coupon-text { font-family: var(--serif); font-size: 22px; font-weight: 700; color: var(--ink); line-height: 1.4; }
+  .coupon-note { margin-top: 8px; font-size: 12px; color: var(--sub); }
+  .card p.miss { margin: 12px 0 18px; }
+
+  .overlay.count { background: rgba(245,239,230,.75); }
+  .count-num { font-family: var(--serif); font-size: 110px; font-weight: 700; color: var(--ink); }
+  .count-num.zoom { animation: zoom .6s ease-out; }
+  @keyframes zoom { from { transform: scale(2); opacity: 0; } 40% { opacity: 1; } }
+
+  .confetti { position: fixed; top: -40px; z-index: 50; pointer-events: none; animation: fall linear forwards; }
+  @keyframes fall { to { transform: translateY(110vh) rotate(540deg); } }
+
+  button {
+    border: 0; border-radius: 999px; padding: 17px 28px; width: 100%;
+    font-family: inherit; font-size: 17px; font-weight: 700;
+    color: var(--bg); background: var(--ink); cursor: pointer; transition: background .15s;
+  }
+  button:active { background: var(--accent); transform: scale(.98); }
+  footer { text-align: center; font-size: 12px; color: var(--sub); padding: 0 20px 28px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="head-in">
+    <a class="logo" href="index.html">오토백</a>
+    <a class="head-tag" href="index.html">← 홈으로</a>
+  </div>
+</header>
+
+<div class="wrap">
+  <p class="eyebrow">30초 산책 미니게임</p>
+  <h1>코기잡기</h1>
+  <div class="hud">
+    <div>점수<b id="score">0</b></div>
+    <div class="combo-box">콤보<b id="combo">0</b></div>
+    <div id="timeBox">남은 시간<b id="time">30</b></div>
+  </div>
+  <div class="board-area">
+    <div class="board" id="board"></div>
+    <div class="banner" id="banner"></div>
+  </div>
+</div>
+<footer><a href="index.html" style="text-decoration:underline">오토백 리드줄 홈페이지로 돌아가기</a> · 수업용 데모 게임</footer>
+
+<div class="overlay" id="startScreen">
+  <div class="card">
+    <p class="eyebrow">오토백 산책 미니게임</p>
+    <h2>코기잡기</h2>
+    <p>30초 동안 튀어나오는 코기를<br>최대한 많이 터치하세요.</p>
+    <ul class="rules">
+      <li>🐶 코기 <b>+1</b> · 연속으로 잡으면 <b>콤보 보너스</b></li>
+      <li>✨ 황금 코기 <b>+5</b> · 엄청 빨리 숨어요</li>
+      <li>💩 똥 <b>-5</b> · 빈 구멍 <b>-2</b> · 콤보 끊김</li>
+      <li>🔥 마지막 5초는 <b>점수 2배</b></li>
+      <li>🎁 <b>25점</b> 넘으면 쿠폰</li>
+    </ul>
+    <button id="startBtn">시작하기</button>
+  </div>
+</div>
+
+<div class="overlay hidden count" id="countScreen">
+  <div class="count-num" id="countNum">3</div>
+</div>
+
+<div class="overlay hidden" id="endScreen">
+  <div class="card">
+    <p class="eyebrow">게임 끝</p>
+    <div class="label">내 점수</div>
+    <div class="final" id="finalScore">0</div>
+    <div class="sub" id="bestLine"></div>
+    <div class="sub" id="comboLine"></div>
+    <div class="coupon" id="couponBox">
+      <div class="coupon-title">🎉 쿠폰 획득</div>
+      <div class="coupon-text" id="couponText"></div>
+      <div class="coupon-note">(수업용 가상 쿠폰)</div>
+    </div>
+    <p class="miss" id="missMsg"></p>
+    <button id="againBtn">다시 하기</button>
+  </div>
+</div>
+
+<script>
+  // ===== 설정 (나중에 내 사업 캐릭터로 바꾸는 곳) =====
+  // 두더지 대신 나올 캐릭터: 웰시코기 '코기' (이모지나 글자로 바꿔도 됨)
+  const CHARACTER = `
+  <svg viewBox="0 0 100 100" width="100%" height="100%" aria-label="웰시코기">
+    <!-- 귀 (크고 뾰족한 코기 귀) -->
+    <path d="M14 46 L12 6 L42 26 Z" fill="#e8963c" stroke="#3a2412" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M86 46 L88 6 L58 26 Z" fill="#e8963c" stroke="#3a2412" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M18 38 L17 15 L35 27 Z" fill="#ffc9b0"/>
+    <path d="M82 38 L83 15 L65 27 Z" fill="#ffc9b0"/>
+    <!-- 얼굴 -->
+    <ellipse cx="50" cy="58" rx="38" ry="34" fill="#e8963c" stroke="#3a2412" stroke-width="3"/>
+    <!-- 이마에서 내려오는 흰 줄 + 흰 주둥이 -->
+    <path d="M45 25 Q50 23 55 25 L57 56 Q72 62 70 76 Q62 90 50 90 Q38 90 30 76 Q28 62 43 56 Z" fill="#fffaf2"/>
+    <!-- 볼터치 -->
+    <ellipse cx="24" cy="68" rx="6" ry="4" fill="#ff8a8a" opacity=".6"/>
+    <ellipse cx="76" cy="68" rx="6" ry="4" fill="#ff8a8a" opacity=".6"/>
+    <!-- 눈 (평소) -->
+    <g class="eye-open">
+      <circle cx="34" cy="52" r="6" fill="#3a2412"/>
+      <circle cx="66" cy="52" r="6" fill="#3a2412"/>
+      <circle cx="36" cy="50" r="2" fill="#fff"/>
+      <circle cx="68" cy="50" r="2" fill="#fff"/>
+    </g>
+    <!-- 눈 (맞았을 때 X) -->
+    <g class="eye-hit" stroke="#3a2412" stroke-width="3.5" stroke-linecap="round">
+      <path d="M29 47 L39 57 M39 47 L29 57"/>
+      <path d="M61 47 L71 57 M71 47 L61 57"/>
+    </g>
+    <!-- 코 -->
+    <ellipse cx="50" cy="66" rx="6.5" ry="4.5" fill="#2a1a10"/>
+    <ellipse cx="48" cy="64.5" rx="2" ry="1.2" fill="#fff" opacity=".6"/>
+    <!-- 입과 혀 -->
+    <path d="M50 70 L50 74 M50 74 Q44 79 39 75 M50 74 Q56 79 61 75"
+          fill="none" stroke="#3a2412" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M45 77 Q50 87 55 77 Z" fill="#ff7b8a" stroke="#3a2412" stroke-width="2" stroke-linejoin="round"/>
+  </svg>`;
+  const COUPON_SCORE = 25;                  // 쿠폰을 받는 최소 점수
+  const COUPON_TEXT = "오토백 리드줄 10% 할인";   // 쿠폰 내용 (내 사업에 맞게 바꾸기)
+  const BOMB = "💩";          // 꽝 캐릭터 (잡으면 감점)
+  const BOMB_CHANCE = 0.4;    // 꽝이 나올 확률 (0.3 = 30%)
+  const BOMB_PENALTY = 5;     // 꽝을 잡으면 깎이는 점수
+  const MISS_PENALTY = 2;     // 빈 구멍을 터치하면 깎이는 점수
+  const GOLD_CHANCE = 0.05;   // 황금 코기가 나올 확률 (8%)
+  const GOLD_POINTS = 5;      // 황금 코기 점수
+  const FEVER_SECONDS = 5;    // 마지막 몇 초를 피버 타임(점수 2배)으로 할지
+  const GAME_SECONDS = 30;    // 게임 시간(초)
+  const HOLE_COUNT = 9;       // 구멍 개수
+  // ===================================================
+
+  const board = document.getElementById("board");
+  const scoreEl = document.getElementById("score");
+  const timeEl = document.getElementById("time");
+  const timeBox = document.getElementById("timeBox");
+  const comboEl = document.getElementById("combo");
+  const banner = document.getElementById("banner");
+  const startScreen = document.getElementById("startScreen");
+  const endScreen = document.getElementById("endScreen");
+  const countScreen = document.getElementById("countScreen");
+  const countNum = document.getElementById("countNum");
+  const finalScoreEl = document.getElementById("finalScore");
+
+  let score = 0, timeLeft = GAME_SECONDS, playing = false;
+  let combo = 0, maxCombo = 0, fever = false;
+  let timerId = null, spawnId = null, bannerId = null;
+  const holes = [];
+
+  // ---------- 효과음 (따로 파일 없이 브라우저에서 소리 생성) ----------
+  let audio = null;
+  function beep(freq, dur = 0.08, type = "square", vol = 0.08, slide = 0) {
+    try {
+      if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
+      const t = audio.currentTime;
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, t);
+      if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, freq + slide), t + dur);
+      g.gain.setValueAtTime(vol, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g).connect(audio.destination);
+      o.start(t); o.stop(t + dur);
+    } catch (e) {}
+  }
+  const sfx = {
+    hit:   (c) => beep(520 + Math.min(c, 15) * 40, 0.09, "square", 0.07, 200),
+    gold:  () => { [880, 1175, 1568].forEach((f, i) => setTimeout(() => beep(f, 0.12, "triangle", 0.1), i * 70)); },
+    bomb:  () => beep(200, 0.35, "sawtooth", 0.12, -150),
+    miss:  () => beep(150, 0.08, "sine", 0.06),
+    count: (hi) => beep(hi ? 880 : 440, 0.15, "triangle", 0.1),
+    fever: () => { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => beep(f, 0.1, "square", 0.07), i * 80)); },
+    win:   () => { [523, 659, 784, 1047, 1319].forEach((f, i) => setTimeout(() => beep(f, 0.15, "triangle", 0.1), i * 110)); },
+    lose:  () => { [392, 330, 262].forEach((f, i) => setTimeout(() => beep(f, 0.2, "triangle", 0.08), i * 160)); },
+  };
+
+  for (let i = 0; i < HOLE_COUNT; i++) {
+    const hole = document.createElement("div");
+    hole.className = "hole";
+    hole.innerHTML = `<div class="mole corgi">${CHARACTER}</div><div class="mole bomb">${BOMB}</div>`;
+    hole.addEventListener("pointerdown", (e) => { e.preventDefault(); whack(hole); });
+    board.appendChild(hole);
+    holes.push({ el: hole, hideId: null });
+  }
+
+  function showPop(holeEl, text, cls) {
+    const pop = document.createElement("div");
+    pop.className = "pop " + (cls || "");
+    pop.textContent = text;
+    holeEl.appendChild(pop);
+    setTimeout(() => pop.remove(), 600);
+  }
+
+  function showBanner(text, cls) {
+    banner.textContent = text;
+    banner.className = "banner show " + (cls || "");
+    clearTimeout(bannerId);
+    bannerId = setTimeout(() => banner.className = "banner", 900);
+  }
+
+  function addScore(n) {
+    score = Math.max(0, score + n);
+    scoreEl.textContent = score;
+    scoreEl.classList.remove("bump"); void scoreEl.offsetWidth; scoreEl.classList.add("bump");
+  }
+
+  function setCombo(n) {
+    combo = n;
+    maxCombo = Math.max(maxCombo, combo);
+    comboEl.textContent = combo;
+    comboEl.parentElement.classList.toggle("hot", combo >= 8);
+  }
+
+  function breakCombo() {
+    if (combo >= 8) showBanner("콤보 끊김 😢", "bad");
+    setCombo(0);
+  }
+
+  function whack(holeEl) {
+    if (!playing || holeEl.classList.contains("hit")) return;
+    if (!holeEl.classList.contains("up")) {
+      addScore(-MISS_PENALTY);
+      showPop(holeEl, "-" + MISS_PENALTY, "minus");
+      sfx.miss();
+      breakCombo();
+      return;
+    }
+    holeEl.classList.add("hit");
+    if (holeEl.classList.contains("is-bomb")) {
+      addScore(-BOMB_PENALTY);
+      showPop(holeEl, "-" + BOMB_PENALTY, "minus");
+      holeEl.classList.remove("shake"); void holeEl.offsetWidth; holeEl.classList.add("shake");
+      document.body.classList.remove("flash"); void document.body.offsetWidth; document.body.classList.add("flash");
+      sfx.bomb();
+      if (navigator.vibrate) navigator.vibrate([80, 40, 80]);
+      breakCombo();
+    } else {
+      setCombo(combo + 1);
+      const gold = holeEl.classList.contains("is-gold");
+      let pts = gold ? GOLD_POINTS : 1;
+      if (combo >= 15) pts += 2; else if (combo >= 8) pts += 1;   // 콤보 보너스
+      if (fever) pts *= 2;                                        // 피버 타임 2배
+      addScore(pts);
+      showPop(holeEl, "+" + pts, gold ? "gold" : "");
+      if (gold) { sfx.gold(); showBanner("✨ 황금 코기! ✨", "gold"); }
+      else sfx.hit(combo);
+      if (combo === 8) showBanner("🔥 8 콤보! 점수 +1");
+      if (combo === 15) showBanner("🔥🔥 15 콤보! 점수 +2");
+      if (combo > 15 && combo % 5 === 0) showBanner(`🔥🔥🔥 ${combo} 콤보!`);
+      if (navigator.vibrate) navigator.vibrate(gold ? [30, 30, 30] : 30);
+    }
+    const h = holes.find(x => x.el === holeEl);
+    clearTimeout(h.hideId);
+    h.hideId = setTimeout(() => hide(h), 180);
+  }
+
+  function hide(h, missed) {
+    // 코기를 놓치면 콤보가 끊김
+    if (missed && playing && h.el.classList.contains("up") && !h.el.classList.contains("hit")
+        && !h.el.classList.contains("is-bomb")) breakCombo();
+    h.el.classList.remove("up", "hit");
+    setTimeout(() => { if (!h.el.classList.contains("up")) h.el.classList.remove("is-bomb", "is-gold"); }, 130);
+  }
+
+  function spawn() {
+    if (!playing) return;
+    const progress = 1 - timeLeft / GAME_SECONDS;
+    const stay = 480 - progress * 230;      // 머무는 시간 480ms → 250ms
+    const gap = 380 - progress * 200;       // 등장 간격 380ms → 180ms
+    const count = Math.random() < (fever ? 0.6 : 0.35) ? 2 : 1;
+
+    for (let i = 0; i < count; i++) {
+      const free = holes.filter(h => !h.el.classList.contains("up"));
+      if (!free.length) break;
+      const h = free[Math.floor(Math.random() * free.length)];
+      const r = Math.random();
+      h.el.classList.toggle("is-bomb", r < BOMB_CHANCE);
+      h.el.classList.toggle("is-gold", r > 1 - GOLD_CHANCE);
+      h.el.classList.add("up");
+      let s = h.el.classList.contains("is-gold") ? stay * 0.6 : stay;   // 황금 코기는 더 빨리 숨음
+      if (!h.el.classList.contains("is-bomb") && Math.random() < 0.15) s = 170; // 가끔 '빼꼼' 하고 바로 숨는 코기
+      h.hideId = setTimeout(() => hide(h, true), s * (0.8 + Math.random() * 0.4));
+    }
+    spawnId = setTimeout(spawn, gap + Math.random() * 120);
+  }
+
+  function countdown() {
+    startScreen.classList.add("hidden");
+    endScreen.classList.add("hidden");
+    stopConfetti();
+    countScreen.classList.remove("hidden");
+    const steps = ["3", "2", "1", "시작!"];
+    steps.forEach((t, i) => setTimeout(() => {
+      countNum.textContent = t;
+      countNum.classList.remove("zoom"); void countNum.offsetWidth; countNum.classList.add("zoom");
+      sfx.count(i === 3);
+      if (i === 3) setTimeout(() => { countScreen.classList.add("hidden"); start(); }, 450);
+    }, i * 650));
+  }
+
+  function start() {
+    score = 0; timeLeft = GAME_SECONDS; fever = false; maxCombo = 0;
+    setCombo(0);
+    scoreEl.textContent = 0;
+    timeEl.textContent = timeLeft;
+    timeBox.classList.remove("low");
+    document.body.classList.remove("fever");
+    holes.forEach(h => { clearTimeout(h.hideId); hide(h); });
+    playing = true;
+    spawn();
+    timerId = setInterval(() => {
+      timeLeft--;
+      timeEl.textContent = timeLeft;
+      if (timeLeft <= 5) timeBox.classList.add("low");
+      if (timeLeft === FEVER_SECONDS && !fever) {
+        fever = true;
+        document.body.classList.add("fever");
+        showBanner("🔥 피버 타임! 점수 2배 🔥", "fever");
+        sfx.fever();
+      }
+      if (timeLeft <= 0) end();
+    }, 1000);
+  }
+
+  // ---------- 최고 기록 (이 기기 브라우저에 저장) ----------
+  function loadBest() { try { return +localStorage.getItem("corgi-best") || 0; } catch (e) { return 0; } }
+  function saveBest(v) { try { localStorage.setItem("corgi-best", v); } catch (e) {} }
+
+  // ---------- 쿠폰 받으면 꽃가루 ----------
+  let confettiId = null;
+  function startConfetti() {
+    const items = ["🐾", "🐶", "🤎", "✨", "🦴", "🎉"];
+    let n = 0;
+    confettiId = setInterval(() => {
+      const c = document.createElement("div");
+      c.className = "confetti";
+      c.textContent = items[Math.floor(Math.random() * items.length)];
+      c.style.left = Math.random() * 100 + "vw";
+      c.style.animationDuration = 1.8 + Math.random() * 1.5 + "s";
+      c.style.fontSize = 18 + Math.random() * 18 + "px";
+      document.body.appendChild(c);
+      setTimeout(() => c.remove(), 3500);
+      if (++n > 60) clearInterval(confettiId);
+    }, 50);
+  }
+  function stopConfetti() {
+    clearInterval(confettiId);
+    document.querySelectorAll(".confetti").forEach(c => c.remove());
+  }
+
+  function end() {
+    playing = false; fever = false;
+    clearInterval(timerId);
+    clearTimeout(spawnId);
+    document.body.classList.remove("fever");
+    holes.forEach(h => { clearTimeout(h.hideId); hide(h); });
+    finalScoreEl.textContent = score;
+
+    const best = loadBest();
+    const bestEl = document.getElementById("bestLine");
+    if (score > best) { saveBest(score); bestEl.innerHTML = `🏆 <b>신기록!</b> (이전 최고 ${best}점)`; }
+    else bestEl.textContent = `최고 기록 ${best}점`;
+    document.getElementById("comboLine").textContent = `최대 콤보 ${maxCombo}`;
+
+    const couponBox = document.getElementById("couponBox");
+    const missMsg = document.getElementById("missMsg");
+    if (score >= COUPON_SCORE) {
+      document.getElementById("couponText").textContent = COUPON_TEXT;
+      couponBox.classList.add("show");
+      missMsg.textContent = "";
+      sfx.win();
+      startConfetti();
+    } else {
+      couponBox.classList.remove("show");
+      missMsg.textContent = `${COUPON_SCORE}점 이상이면 쿠폰을 받을 수 있어요! (${COUPON_SCORE - score}점 부족)`;
+      sfx.lose();
+    }
+    endScreen.classList.remove("hidden");
+  }
+
+  document.getElementById("startBtn").addEventListener("click", countdown);
+  document.getElementById("againBtn").addEventListener("click", countdown);
+</script>
+</body>
+</html>
